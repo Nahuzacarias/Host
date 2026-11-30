@@ -1006,7 +1006,7 @@ checklist: {
                                     ['HABITACIONES HACIA EL FRENTE:','TODAS LAS 01 Y 02'],
                                     ['HABITACIONES HACIA EL CONTRAFRENTE:','TODAS LAS 03 Y 04'],
                                     ['HABITACIONES QUE NO SE HACEN TWIN:','604, 704, 901, 403'],
-                                    ['NO TIENE SOFA CAMA:', '801, 802, 604, 704, 901, 902, 402, 502, 403'],
+                                    ['NO TIENE SOFA CAMA:', '801, 802, 604, 704, 901, 902, 402, 502, 403, 601, 804, 302'],
                                     ['TIENEN MICROONDAS:','704 Y 604'],
                                     ['HABITACIONES CON 2 BAÑOS:','TODAS MENOS 901 Y 801']
                                 ]
