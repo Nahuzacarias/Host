@@ -1350,7 +1350,7 @@ function renderCocherasIndependenciaSection(section, tableContainer) {
     headerBar.className = 'cocheras-embedded-header';
     headerBar.innerHTML = `
         <div class="cocheras-embedded-info">
-            <p>Disponibilidad y registro de cocheras en tiempo real (Cocheras 33, 34, 35, 36 y 38). Sincronizado con Firebase.</p>
+            <p>Disponibilidad y registro de cocheras en tiempo real (Cocheras 30, 33, 34, 35 y 36). Sincronizado con Firebase.</p>
         </div>
         <div class="cocheras-embedded-actions">
             <button type="button" class="cocheras-action-btn" onclick="window.cocherasSystem && window.cocherasSystem.openDrawer()">

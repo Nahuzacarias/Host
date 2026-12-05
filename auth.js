@@ -1326,13 +1326,13 @@ window.switchAdminTab = function(tabName) {
 // SISTEMA DE COCHERAS INDEPENDENCIA (Sincronización en tiempo real con Firebase)
 // ============================================================================
 
-const COCHERAS_CONFIG = ["33", "34", "35", "36", "38"];
+const COCHERAS_CONFIG = ["30", "33", "34", "35", "36"];
 let cocherasData = {
+    "30": { id: "30", numero: 30, vehiculo: "", patente: "", nombreApellido: "", departamento: "", fechaCheckout: "", updatedAt: null, updatedBy: "" },
     "33": { id: "33", numero: 33, vehiculo: "Volkswagen BORA 2.0", patente: "MDT976", nombreApellido: "FLEERAKKERS, Stijn Lucien", departamento: "", fechaCheckout: "", updatedAt: new Date().toISOString(), updatedBy: "Sistema" },
     "34": { id: "34", numero: 34, vehiculo: "Volkswagen SURAN 1.6", patente: "MDT980", nombreApellido: "Nordi Beldomenico, Carla", departamento: "", fechaCheckout: "", updatedAt: new Date().toISOString(), updatedBy: "Sistema" },
     "35": { id: "35", numero: 35, vehiculo: "Volkswagen SURAN 1.6", patente: "MDT979", nombreApellido: "SARAIVA, Jose", departamento: "", fechaCheckout: "", updatedAt: new Date().toISOString(), updatedBy: "Sistema" },
-    "36": { id: "36", numero: 36, vehiculo: "", patente: "", nombreApellido: "", departamento: "", fechaCheckout: "", updatedAt: null, updatedBy: "" },
-    "38": { id: "38", numero: 38, vehiculo: "", patente: "", nombreApellido: "", departamento: "", fechaCheckout: "", updatedAt: null, updatedBy: "" }
+    "36": { id: "36", numero: 36, vehiculo: "", patente: "", nombreApellido: "", departamento: "", fechaCheckout: "", updatedAt: null, updatedBy: "" }
 };
 
 let unsubscribeCocherasListener = null;
