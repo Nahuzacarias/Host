@@ -3454,3 +3454,26 @@ a:hover { color: #ffffff; text-decoration: underline; }
 
 
 
+
+/* --- NOVEDADES: acceso rápido --- */
+.novedades-sidebar-btn {
+  display: flex; align-items: center; gap: 12px; width: calc(100% - 28px); margin: 14px 14px 4px; padding: 12px 14px;
+  border-radius: 12px; border: 0; text-align: left; font-family: inherit; cursor: pointer; color: #fff;
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  box-shadow: 0 6px 18px rgba(59, 130, 246, 0.3);
+  transition: transform .15s, filter .15s;
+}
+.novedades-sidebar-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+.novedades-sidebar-btn .nsb-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.18); flex: none; }
+.novedades-sidebar-btn .nsb-text { flex: 1; font-size: 1rem; font-weight: 700; }
+
+.novedades-fab {
+  position: fixed; right: 22px; bottom: 22px; z-index: 900;
+  display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px 13px 16px;
+  border-radius: 999px; border: 0; cursor: pointer; font-family: inherit; color: #fff; font-weight: 700; font-size: .95rem;
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  box-shadow: 0 10px 28px rgba(59, 130, 246, 0.45);
+  transition: transform .15s, box-shadow .15s;
+}
+.novedades-fab:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 14px 34px rgba(99, 102, 241, 0.55); }
+@media (max-width: 600px) { .novedades-fab span { display: none; } .novedades-fab { padding: 15px; } }

@@ -9,6 +9,7 @@
   <title>iPPA</title>
   <link rel="icon" href="Media/ippa.ico">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="novedades.css">
   <script>
     // Protección Anti-Clickjacking (Frame Busting) y redirección HTTPS
     (function() {
@@ -29,6 +30,10 @@
     <div class="container">
         
         <div class="sidebar" id="sidebar">
+            <button type="button" class="novedades-sidebar-btn" onclick="showNovedades()">
+                <span class="nsb-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>
+                <span class="nsb-text">Novedades</span>
+            </button>
             <div class="sidebar-header">
                 <div style="display:flex; align-items:center; gap:12px">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2">
@@ -485,6 +490,238 @@
                 </div>
                 <div id="table-container"></div>
             </div>
+
+            <!-- ================= NOVEDADES (sección integrada) ================= -->
+            <section id="novedades-view" class="hidden">
+                <div class="nv-head">
+                    <div class="brand">
+                        <div class="brand-icon">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+                        </div>
+                        <h2>Novedades</h2>
+                    </div>
+                    <div class="search-box">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                        <input id="nv-search-input" type="search" placeholder="Buscar por texto, reserva, apartamento, recepcionista…" autocomplete="off">
+                        <kbd>/</kbd>
+                    </div>
+                    <button type="button" class="nv-logs-open-btn" id="nv-btn-logs" title="Ver registro de quién hizo cada acción en Novedades">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
+                        <span>Logs</span>
+                        <span class="nv-logs-count" id="nv-logs-count" style="display:none">0</span>
+                    </button>
+                </div>
+
+                <div class="readonly-banner" id="nv-readonly" style="display:none"></div>
+
+                <div class="composer" id="nv-composer">
+                    <div class="composer-head">
+                        <div class="type-toggle" id="nv-type-toggle" role="tablist">
+                            <button type="button" class="type-btn active" data-type="novedad" role="tab"><span class="dot dot-blue"></span> Novedad</button>
+                            <button type="button" class="type-btn" data-type="rva" role="tab"><span class="dot dot-amber"></span> RVA Expedia Collect</button>
+                        </div>
+                        <div class="writing-as" id="nv-writing-as"></div>
+                    </div>
+
+                    <textarea id="nv-f-texto" rows="2" maxlength="2000"></textarea>
+
+                    <div class="prop-row">
+                        <div class="chips-label">Propiedad</div>
+                        <div class="chips" id="nv-prop-chips"></div>
+                    </div>
+
+                    <div class="composer-row">
+                        <label class="field">
+                            <span>Fecha</span>
+                            <input type="date" id="nv-f-fecha">
+                        </label>
+                        <label class="field">
+                            <span>Apartamento o sector</span>
+                            <input type="text" id="nv-f-apto" maxlength="30">
+                        </label>
+                        <label class="field">
+                            <span>N° de reserva</span>
+                            <input type="text" id="nv-f-reserva" maxlength="60">
+                        </label>
+                        <label class="field field-monto" id="nv-field-monto" style="display:none">
+                            <span>Monto a cobrar</span>
+                            <input type="text" id="nv-f-monto" maxlength="40">
+                        </label>
+                        <button class="btn btn-primary btn-save" id="nv-btn-save" type="button">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                            Agregar
+                        </button>
+                    </div>
+                    <div class="composer-hint"><kbd>Enter</kbd> guarda · <kbd>Shift</kbd>+<kbd>Enter</kbd> salto de línea</div>
+                    <div class="composer-error" id="nv-composer-error"></div>
+                </div>
+
+                <!-- Lámina estilo subte para alertas importantes (arriba de Filtrar) -->
+                <div class="subway-lamina is-calm" id="nv-subway-banner" role="region" aria-label="Lámina de alertas importantes">
+                    <div class="subway-badge" id="nv-subway-badge">
+                        <span class="subway-led-dot"></span>
+                        <span class="subway-badge-text" id="nv-subway-badge-text">OPERATIVO</span>
+                    </div>
+                    <div class="subway-viewport" id="nv-subway-viewport" title="Pasá el mouse para pausar · Clic para ver o gestionar alertas">
+                        <div class="subway-track" id="nv-subway-track">
+                            <div class="subway-group" id="nv-subway-group-a">
+                                <span class="subway-empty-msg">Sin alertas activas en este momento · Para avisos importantes (ascensor, pileta, cortes) usá «Crear Alerta»</span>
+                            </div>
+                            <div class="subway-group" id="nv-subway-group-b" aria-hidden="true"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="filters">
+                    <span class="filters-label">Filtrar:</span>
+                    <div class="chips chips-filter" id="nv-filter-chips"></div>
+                    <button class="link-btn" id="nv-clear-filters" type="button" style="display:none">Limpiar filtros</button>
+                </div>
+
+                <nav class="col-tabs" id="nv-col-tabs">
+                    <button class="col-tab active" data-col="novedades">Novedades <b id="nv-tab-count-novedades">0</b></button>
+                    <button class="col-tab" data-col="finalizado">Finalizado <b id="nv-tab-count-finalizado">0</b></button>
+                    <button class="col-tab" data-col="rva">RVAS por cobrar <b id="nv-tab-count-rva">0</b></button>
+                </nav>
+
+                <div class="board" id="nv-board">
+                    <div class="column col-novedades active" data-col="novedades">
+                        <div class="column-head"><span class="dot dot-blue"></span><h3>Novedades</h3><span class="count" id="nv-count-novedades">0</span></div>
+                        <div class="column-body" id="nv-list-novedades"></div>
+                    </div>
+                    <div class="column col-finalizado" data-col="finalizado">
+                        <div class="column-head"><span class="dot dot-green"></span><h3>Finalizado</h3><span class="count" id="nv-count-finalizado">0</span></div>
+                        <div class="column-body" id="nv-list-finalizado"></div>
+                    </div>
+                    <div class="column col-rva" data-col="rva">
+                        <div class="column-head"><span class="dot dot-amber"></span><h3>RVAS Expedia Collect por cobrar</h3><span class="count" id="nv-count-rva">0</span></div>
+                        <div class="column-body" id="nv-list-rva"></div>
+                    </div>
+                </div>
+
+                <!-- Botón flotante abajo a la derecha: Crear Alerta -->
+                <button type="button" class="nv-crear-alerta-fab" id="nv-btn-crear-alerta" title="Crear una alerta importante en la lámina superior">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <span>Crear Alerta</span>
+                </button>
+
+                <!-- Modal: Crear y Gestionar Alertas -->
+                <div class="nv-modal-overlay" id="nv-alert-modal" hidden>
+                    <div class="nv-modal" role="dialog" aria-modal="true" aria-labelledby="nv-alert-modal-title">
+                        <div class="nv-modal-head">
+                            <div class="nv-modal-title-wrap">
+                                <span class="nv-modal-icon nv-modal-icon-alert">🚨</span>
+                                <div>
+                                    <h3 id="nv-alert-modal-title">Alertas Importantes (Lámina)</h3>
+                                    <p>Avisos críticos visibles en movimiento constante (ascensor, pileta, servicios, etc.)</p>
+                                </div>
+                            </div>
+                            <button type="button" class="nv-modal-close" id="nv-alert-modal-close" aria-label="Cerrar">✕</button>
+                        </div>
+
+                        <div class="nv-modal-body">
+                            <div class="nv-alert-form" id="nv-alert-form">
+                                <div class="nv-alert-form-top">
+                                    <span class="chips-label">Nivel de alerta</span>
+                                    <div class="nv-prio-group" id="nv-alert-prio-group">
+                                        <button type="button" class="nv-prio-btn active" data-prio="urgente">🔴 Urgente / Fuera de servicio</button>
+                                        <button type="button" class="nv-prio-btn" data-prio="aviso">🟡 Aviso importante</button>
+                                        <button type="button" class="nv-prio-btn" data-prio="info">🔵 Informativa</button>
+                                    </div>
+                                </div>
+
+                                <div class="nv-alert-props-wrap">
+                                    <div class="nv-alert-props-head">
+                                        <span class="chips-label">Propiedad afectada</span>
+                                        <button type="button" class="link-btn" id="nv-alert-all-props">Seleccionar todas</button>
+                                    </div>
+                                    <div class="chips" id="nv-alert-prop-chips"></div>
+                                </div>
+
+                                <label class="field">
+                                    <span>Sector / Servicio afectado (opcional)</span>
+                                    <input type="text" id="nv-alert-sector" maxlength="30" placeholder="Ej: Ascensor, Pileta, Agua caliente, WiFi…">
+                                </label>
+
+                                <label class="field">
+                                    <span>Mensaje que girará en la lámina</span>
+                                    <textarea id="nv-alert-texto" rows="2" maxlength="300" placeholder="Ej: Ascensor principal fuera de servicio por mantenimiento técnico hasta nuevo aviso."></textarea>
+                                </label>
+
+                                <div class="nv-alert-form-foot">
+                                    <div class="composer-error" id="nv-alert-error"></div>
+                                    <button type="button" class="btn nv-btn-publish-alert" id="nv-btn-save-alerta">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                                        Publicar en Lámina
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="nv-readonly-alert-note" id="nv-alert-readonly-note" style="display:none">
+                                Modo lectura: solo Edy, Nahuel, Sebas y Emma pueden crear, resolver o eliminar alertas.
+                            </div>
+
+                            <div class="nv-active-alerts-section">
+                                <div class="nv-section-subhead">
+                                    <h4>En circulación en la lámina (<span id="nv-active-alerts-count">0</span>)</h4>
+                                </div>
+                                <div class="nv-alerts-list" id="nv-active-alerts-list"></div>
+                            </div>
+
+                            <details class="nv-resolved-alerts-details" id="nv-resolved-alerts-details">
+                                <summary>Alertas resueltas / anteriores (<span id="nv-resolved-alerts-count">0</span>)</summary>
+                                <div class="nv-alerts-list" id="nv-resolved-alerts-list"></div>
+                            </details>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Modal: Registro de Actividad (Logs de Novedades) -->
+                <div class="nv-modal-overlay" id="nv-logs-modal" hidden>
+                    <div class="nv-modal nv-modal-wide" role="dialog" aria-modal="true" aria-labelledby="nv-logs-modal-title">
+                        <div class="nv-modal-head">
+                            <div class="nv-modal-title-wrap">
+                                <span class="nv-modal-icon nv-modal-icon-logs">📋</span>
+                                <div>
+                                    <h3 id="nv-logs-modal-title">Registro de Actividad · Novedades y Alertas</h3>
+                                    <p>Auditoría completa de quién creó, finalizó, reabrió o eliminó cada elemento</p>
+                                </div>
+                            </div>
+                            <button type="button" class="nv-modal-close" id="nv-logs-modal-close" aria-label="Cerrar">✕</button>
+                        </div>
+
+                        <div class="nv-modal-body">
+                            <div class="nv-logs-toolbar">
+                                <input type="search" id="nv-logs-search" class="nv-logs-search-input" placeholder="Filtrar por usuario, acción, propiedad o detalle…" autocomplete="off">
+                                <div class="nv-logs-filter-pills" id="nv-logs-filter-pills">
+                                    <button type="button" class="nv-log-pill active" data-logfilter="all">Todos</button>
+                                    <button type="button" class="nv-log-pill" data-logfilter="alerta">Alertas</button>
+                                    <button type="button" class="nv-log-pill" data-logfilter="novedad">Novedades</button>
+                                    <button type="button" class="nv-log-pill" data-logfilter="rva">RVAs</button>
+                                    <button type="button" class="nv-log-pill" data-logfilter="delete">Eliminaciones</button>
+                                </div>
+                            </div>
+                            <div class="nv-logs-table-wrap">
+                                <table class="nv-logs-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Fecha y Hora</th>
+                                            <th>Usuario</th>
+                                            <th>Acción</th>
+                                            <th>Detalle</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="nv-logs-tbody">
+                                        <tr><td colspan="4" class="nv-logs-empty">Sin movimientos registrados todavía.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="toast" id="nv-toast"></div>
+            </section>
         </div>
     </div>
 
@@ -913,8 +1150,14 @@
 
         <div id="admin-toast" class="admin-toast">Acción completada</div>
 
+        <button type="button" class="novedades-fab" onclick="showNovedades()" title="Novedades">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>Novedades</span>
+        </button>
+
         <script src="script.js"></script>
         <script type="module" src="auth.js"></script>
+        <script type="module" src="novedades.js"></script>
 
     </body>
 </html>

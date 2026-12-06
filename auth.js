@@ -241,7 +241,7 @@ function listenToLogs() {
     if (unsubscribeLogsListener) return;
     try {
         const logsCol = collection(db, "admin_logs");
-        const q = query(logsCol, orderBy("createdAt", "desc"), limit(100));
+        const q = query(logsCol, orderBy("createdAt", "desc"), limit(200));
         unsubscribeLogsListener = onSnapshot(q, (snapshot) => {
             allLogsList = [];
             snapshot.forEach(docSnap => {
@@ -290,6 +290,20 @@ function renderAdminLogsTable() {
             second: "2-digit"
         }) : "Reciente";
 
+        const actLower = String(log.action || "").toLowerCase();
+        let badgeStyle = "background:rgba(59,130,246,0.15); color:#60a5fa;";
+        if (actLower.includes("alerta") && (actLower.includes("eliminar") || actLower.includes("crear"))) {
+            badgeStyle = "background:rgba(245,158,11,0.18); color:#fbbf24; border:1px solid rgba(245,158,11,0.35);";
+        } else if (actLower.includes("eliminar")) {
+            badgeStyle = "background:rgba(239,68,68,0.16); color:#f87171;";
+        } else if (actLower.includes("finaliz") || actLower.includes("resolv")) {
+            badgeStyle = "background:rgba(34,197,94,0.16); color:#4ade80;";
+        } else if (actLower.includes("rva")) {
+            badgeStyle = "background:rgba(245,158,11,0.15); color:#fcd34d;";
+        } else if (actLower.includes("novedad")) {
+            badgeStyle = "background:rgba(139,92,246,0.16); color:#c4b5fd;";
+        }
+
         return `
             <tr>
                 <td style="color:#94a3b8; font-family:monospace; font-size:12px;">${escapeHtml(timeFormatted)}</td>
@@ -297,7 +311,7 @@ function renderAdminLogsTable() {
                     <span style="font-weight:600; color:#f3f4f6;">👤 ${escapeHtml(log.displayName || log.username)}</span>
                 </td>
                 <td>
-                    <span style="display:inline-block; padding:2px 8px; border-radius:4px; background:rgba(59,130,246,0.15); color:#60a5fa; font-weight:600; font-size:12px;">
+                    <span style="display:inline-block; padding:2px 8px; border-radius:4px; ${badgeStyle} font-weight:600; font-size:12px;">
                         ${escapeHtml(log.action)}
                     </span>
                 </td>
@@ -1195,7 +1209,8 @@ window.authSystem = {
     changeUserPasswordFromAdmin,
     deleteUserRecord,
     createNewUserFromAdmin,
-    clearLogs
+    clearLogs,
+    logAdminActivity
 };
 
 // Eventos del formulario cuando el DOM esté listo

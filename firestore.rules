@@ -34,7 +34,7 @@ rules_version = '2';
 //   - createdAt: timestamp (required) - Server timestamp
 //
 // Collection: cocheras_independencia
-// Document ID: {cocheraId} (Allowed values: '33', '34', '35', '36', '38')
+// Document ID: {cocheraId} (Allowed values: '30', '33', '34', '35', '36')
 // Fields:
 //   - id: string (required, matches cocheraId) - Cochera identifier string
 //   - numero: int (required, matches numeric cocheraId) - Cochera number
@@ -45,6 +45,44 @@ rules_version = '2';
 //   - fechaCheckout: string (required, 0..40 chars) - Checkout date string
 //   - updatedAt: string or null (optional, 0..64 chars) - Last update ISO string
 //   - updatedBy: string (required, 0..100 chars) - User who last updated the record
+//
+// Collection: novedades
+// Document ID: {novedadId} (Auto-generated) - Hotel front-desk news & critical alerts board
+// Access: any active user can read (get/list). Only active users whose users/{uid}.username
+//   (lowercased) is one of 'edy', 'nahuel', 'sebas', 'emma', 'admin' (or active superadmin emails)
+//   can create/update/delete.
+// Fields:
+//   - tipo: string (required, immutable, enum: ['novedad', 'rva', 'alerta']) - rva = Expedia Collect, alerta = critical alert
+//   - prioridad: string (optional, 0..20 chars, enum: ['', 'urgente', 'aviso', 'info']) - Alert priority level
+//   - finalizado: bool (required) - Whether the item is completed/resolved
+//   - propiedades: list<string> (required, size 1..7) - each in ['milenia', 'mileniaVidt', 'filiberto', 'baires', 'independencia', 'hache', 'aldeaAndina']
+//   - apto: string (required, 0..30 chars) - Apartment unit
+//   - reserva: string (required, 0..60 chars) - Reservation reference
+//   - fecha: string (required, exactly 10 chars, YYYY-MM-DD)
+//   - texto: string (required, 1..2000 chars) - Body text
+//   - monto: string (optional, 0..40 chars) - Free text amount (meaningful for rva)
+//   - autor: string (required, immutable, enum: ['Edy', 'Nahuel', 'Sebas', 'Emma', 'Admin']) - must match creator's receptionistName()
+//   - autorUid: string (required, immutable, == request.auth.uid on create)
+//   - createdAt: timestamp (required, immutable, == request.time on create)
+//   - updatedAt: timestamp (required, == request.time on every write)
+//   - finalizadoPor: string (required, 0..20 chars) - '' or one of ['Edy', 'Nahuel', 'Sebas', 'Emma', 'Admin']
+//   - finalizadoAt: timestamp or null (required)
+//
+// Collection: novedades_logs
+// Document ID: {logId} (Auto-generated) - Tamper-proof audit trail for novedades, RVAs, and critical alerts
+// Access: any active user can read (get/list). Only receptionists (and active superadmins) can create.
+//   Strictly immutable from client (no update, no delete).
+// Fields:
+//   - autor: string (required, enum: ['Edy', 'Nahuel', 'Sebas', 'Emma', 'Admin'], == receptionistName())
+//   - autorUid: string (required, 1..128 chars, == request.auth.uid)
+//   - username: string (required, 1..100 chars) - Raw username performing the action
+//   - accion: string (required, 1..120 chars) - Action label (e.g. crear_alerta, eliminar_alerta, finalizar)
+//   - entidad: string (required, enum: ['novedad', 'rva', 'alerta']) - Target item type
+//   - entidadId: string (required, 0..128 chars) - Target novedad document ID
+//   - detalle: string (required, 1..1000 chars) - Human-readable summary/snapshot of the change
+//   - propiedades: list<string> (optional, size 0..7) - Subset of the 7 allowed property IDs
+//   - timestamp: string (required, 1..64 chars) - Client ISO 8601 timestamp string
+//   - createdAt: timestamp (required, == request.time) - Server timestamp
 //
 // ===============================================================
 
@@ -103,6 +141,33 @@ service cloud.firestore {
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active'
         )
       );
+    }
+
+    // Allowed receptionist usernames (lowercase) or active superadmins for the novedades board
+    function isReceptionist() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        'status' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active' &&
+        (
+          (
+            'username' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username is string &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username.lower() in ['edy', 'nahuel', 'sebas', 'emma', 'admin']
+          ) ||
+          isSuperAdminEmail()
+        );
+    }
+
+    // Capitalised receptionist name for the caller (only call after isReceptionist())
+    function receptionistName() {
+      let data = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let u = ('username' in data && data.username is string) ? data.username.lower() : '';
+      return u == 'edy' ? 'Edy'
+        : (u == 'nahuel' ? 'Nahuel'
+        : (u == 'sebas' ? 'Sebas'
+        : (u == 'emma' ? 'Emma'
+        : 'Admin')));
     }
 
     // Verify UID hasn't been tampered with on create
@@ -252,11 +317,11 @@ service cloud.firestore {
         'fechaCheckout',
         'updatedBy'
       ];
-      return cocheraId in ['33', '34', '35', '36', '38'] &&
+      return cocheraId in ['30', '33', '34', '35', '36'] &&
         hasOnlyAllowedFields(allowedFields) &&
         hasRequiredFields(requiredFields) &&
         data.id is string && data.id == cocheraId &&
-        data.numero is int && data.numero in [33, 34, 35, 36, 38] &&
+        data.numero is int && data.numero in [30, 33, 34, 35, 36] &&
         validStringLength('vehiculo', 0, 150) &&
         validStringLength('patente', 0, 30) &&
         validStringLength('nombreApellido', 0, 150) &&
@@ -264,6 +329,74 @@ service cloud.firestore {
         validStringLength('fechaCheckout', 0, 40) &&
         isValidOptionalNullableString('updatedAt', 0, 64) &&
         validStringLength('updatedBy', 0, 100);
+    }
+
+    function isValidNovedad(data) {
+      let allowedFields = [
+        'tipo', 'prioridad', 'finalizado', 'propiedades', 'apto', 'reserva', 'fecha', 'texto',
+        'monto', 'autor', 'autorUid', 'createdAt', 'updatedAt', 'finalizadoPor', 'finalizadoAt'
+      ];
+      let requiredFields = [
+        'tipo', 'finalizado', 'propiedades', 'apto', 'reserva', 'fecha', 'texto',
+        'autor', 'autorUid', 'createdAt', 'updatedAt', 'finalizadoPor', 'finalizadoAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        data.tipo is string && data.tipo in ['novedad', 'rva', 'alerta'] &&
+        isValidOptionalString('prioridad', 0, 20) &&
+        (!('prioridad' in data) || data.prioridad in ['', 'urgente', 'aviso', 'info']) &&
+        data.finalizado is bool &&
+        data.propiedades is list &&
+        data.propiedades.size() >= 1 && data.propiedades.size() <= 7 &&
+        data.propiedades.hasOnly(['milenia', 'mileniaVidt', 'filiberto', 'baires', 'independencia', 'hache', 'aldeaAndina']) &&
+        validStringLength('apto', 0, 30) &&
+        validStringLength('reserva', 0, 60) &&
+        validStringLength('fecha', 10, 10) &&
+        data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        validStringLength('texto', 1, 2000) &&
+        isValidOptionalString('monto', 0, 40) &&
+        data.autor is string && data.autor in ['Edy', 'Nahuel', 'Sebas', 'Emma', 'Admin'] &&
+        validStringLength('autorUid', 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp && data.updatedAt == request.time &&
+        validStringLength('finalizadoPor', 0, 20) &&
+        data.finalizadoPor in ['', 'Edy', 'Nahuel', 'Sebas', 'Emma', 'Admin'] &&
+        (data.finalizadoAt == null || data.finalizadoAt is timestamp) &&
+        (
+          (data.finalizado == false && data.finalizadoPor == '' && data.finalizadoAt == null) ||
+          (data.finalizado == true && data.finalizadoPor != '' && data.finalizadoAt is timestamp)
+        );
+    }
+
+    function isValidNovedadLog(data) {
+      let allowedFields = [
+        'autor', 'autorUid', 'username', 'accion', 'entidad', 'entidadId',
+        'detalle', 'propiedades', 'timestamp', 'createdAt'
+      ];
+      let requiredFields = [
+        'autor', 'autorUid', 'username', 'accion', 'entidad', 'entidadId',
+        'detalle', 'timestamp', 'createdAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        data.autor is string && data.autor in ['Edy', 'Nahuel', 'Sebas', 'Emma', 'Admin'] &&
+        validStringLength('autorUid', 1, 128) &&
+        validStringLength('username', 1, 100) &&
+        validStringLength('accion', 1, 120) &&
+        data.entidad is string && data.entidad in ['novedad', 'rva', 'alerta'] &&
+        validStringLength('entidadId', 0, 128) &&
+        validStringLength('detalle', 1, 1000) &&
+        (
+          !('propiedades' in data) ||
+          (
+            data.propiedades is list &&
+            data.propiedades.size() >= 0 &&
+            data.propiedades.size() <= 7 &&
+            data.propiedades.hasOnly(['milenia', 'mileniaVidt', 'filiberto', 'baires', 'independencia', 'hache', 'aldeaAndina'])
+          )
+        ) &&
+        validStringLength('timestamp', 1, 64) &&
+        data.createdAt is timestamp;
     }
 
     // ===============================================================
@@ -343,7 +476,41 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 4. Default Deny for all other paths
+    // 4. Novedades (front-desk news board) - active users read, receptionists write
+    match /novedades/{novedadId} {
+      allow get, list: if isActiveUser();
+
+      allow create: if isReceptionist() &&
+        isValidNovedad(request.resource.data) &&
+        request.resource.data.autor == receptionistName() &&
+        request.resource.data.autorUid == request.auth.uid &&
+        request.resource.data.createdAt == request.time &&
+        (request.resource.data.finalizadoAt == null || request.resource.data.finalizadoAt == request.time) &&
+        (request.resource.data.finalizadoPor == '' || request.resource.data.finalizadoPor == receptionistName());
+
+      allow update: if isReceptionist() &&
+        isValidNovedad(request.resource.data) &&
+        areImmutableFieldsUnchanged(['autor', 'autorUid', 'createdAt', 'tipo']) &&
+        (request.resource.data.finalizadoAt == null || request.resource.data.finalizadoAt == resource.data.finalizadoAt || request.resource.data.finalizadoAt == request.time) &&
+        (request.resource.data.finalizadoPor == resource.data.finalizadoPor || request.resource.data.finalizadoPor in ['', receptionistName()]);
+
+      allow delete: if isReceptionist();
+    }
+
+    // 5. Novedades Audit Logs Collection (tamper-proof history for novedades/rva/alerta)
+    match /novedades_logs/{logId} {
+      allow get, list: if isActiveUser();
+
+      allow create: if isReceptionist() &&
+        isValidNovedadLog(request.resource.data) &&
+        request.resource.data.autor == receptionistName() &&
+        request.resource.data.autorUid == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // 6. Default Deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }
