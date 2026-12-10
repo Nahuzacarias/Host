@@ -698,7 +698,8 @@ function listenToUsers() {
         unsubscribeUsersListener = onSnapshot(usersCol, (snapshot) => {
             allUsersList = [];
             snapshot.forEach(docSnap => {
-                allUsersList.push({ id: docSnap.id, ...docSnap.data() });
+                if (docSnap.id === "cocheras_independencia") return;
+                allUsersList.push({ ...docSnap.data(), id: docSnap.id });
             });
             renderAdminUsersTable();
             updateAdminStats();
@@ -1058,7 +1059,7 @@ function renderAdminUsersTable() {
     }
 
     tbody.innerHTML = filtered.map(u => {
-        const isCurrent = u.uid === currentUser?.uid;
+        const isCurrent = (u.id || u.uid) === currentUser?.uid;
         const isAdmin = u.role === "admin";
         const username = u.username || getUsernameFromEmail(u.email);
         const displayName = u.displayName || username;
@@ -1079,7 +1080,7 @@ function renderAdminUsersTable() {
         const safeDisplay = escapeHtml(displayName);
         const safeUser = escapeHtml(username);
         const safeAvatar = escapeHtml((displayName[0] || "U").toUpperCase());
-        const jsUid = escapeJsString(u.uid);
+        const jsUid = escapeJsString(u.id || u.uid);
         const jsUser = escapeJsString(username);
 
         return `
