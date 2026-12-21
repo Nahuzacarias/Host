@@ -962,6 +962,39 @@ checklist: {
                                 ]
                             }
                         ]
+                    },
+                    desayunos: {
+                        title: 'Desayunos — Más cerca tuyo',
+                        sections: [
+                            {
+                                name: 'Datos del Proveedor',
+                                data: [
+                                    ['Detalle', 'Información'],
+                                    ['Nombre', 'Café "Más cerca tuyo" (Desayunador ubicado en PB de Filiberto, también tienen la terraza)'],
+                                    ['Instagram', '<a href="https://www.instagram.com/mas_cerca_tuyo/" target="_blank">@mas_cerca_tuyo</a>'],
+                                    ['Dirección', '<a href="https://www.google.com/maps/search/Juan+de+Dios+Filiberto+992?entry=gmail&source=g" target="_blank">Juan de Dios Filiberto 992</a>'],
+                                    ['Contacto', 'Verónica Amato – 11 6676 9681'],
+                                    ['Horario', 'Todos los días de 8 a 10hs (no cambia por partidos en cancha de Boca)']
+                                ]
+                            },
+                            {
+                                name: 'Opciones de Desayuno',
+                                data: [
+                                    ['Detalle'],
+                                    [`<div style="line-height:1.65; max-width:900px;">
+                                        <p style="margin-top:0;">El desayuno es <strong>continental</strong> (consta de tres componentes), y hay tres opciones:</p>
+                                        <ul style="margin:0.75em 0 0 1.25em; padding:0;">
+                                            <li style="margin-bottom:0.5em;">Café o infusión mediana a elección, dos medialunas y un jugo chico de naranja.</li>
+                                            <li style="margin-bottom:0.5em;">Café o infusión mediana a elección, tostadas con dip de mermelada y queso crema.</li>
+                                            <li style="margin-bottom:0.5em;">Café o infusión mediana a elección, tostado chico.</li>
+                                        </ul>
+                                        <p style="margin:1em 0 0; padding:10px 12px; background:#fef2f2; border-left:4px solid #dc2626; border-radius:4px; color:#b91c1c; font-weight:600;">
+                                            <strong style="color:#991b1b;">Importante:</strong> Cualquier cosa extra que el pasajero requiera, lo puede solicitar allí de manera directa, pagándolo aparte. No tienen opción saludable en la carta.
+                                        </p>
+                                    </div>`]
+                                ]
+                            }
+                        ]
                     }
                 }
             },
