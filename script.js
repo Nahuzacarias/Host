@@ -993,6 +993,16 @@ checklist: {
                                         </p>
                                     </div>`]
                                 ]
+                            },
+                            {
+                                name: 'Procedimiento de envío diario',
+                                data: [
+                                    ['Detalle'],
+                                    [`<div style="line-height:1.65; max-width:900px;">
+                                        <p style="margin-top:0;"><strong>Operación:</strong> Envío de listado de huéspedes por mail al WhatsApp de <strong>Verónica Amato</strong> (11 6676 9681) la tarde anterior y a <strong>Recepción de Filiberto</strong> (<strong>solo Nombre, sin número de Rva</strong>) entre las <strong>18 y las 21hs</strong>.</p>
+                                        <p style="margin:0.75em 0 0;">La cafetería solicitará al huésped el código de reserva iPPA (si dan el de la OTA por error, no pasa nada), y presentará quincenalmente la <strong>Liquidación de Desayunos efectivamente consumidos</strong> (con fecha, Nombre, código de reserva y opción de desayuno consumida).</p>
+                                    </div>`]
+                                ]
                             }
                         ]
                     }
