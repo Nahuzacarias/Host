@@ -342,7 +342,7 @@ service cloud.firestore {
       ];
       return hasOnlyAllowedFields(allowedFields) &&
         hasRequiredFields(requiredFields) &&
-        data.tipo is string && data.tipo in ['novedad', 'rva', 'alerta'] &&
+        data.tipo is string && data.tipo in ['novedad', 'rva', 'alerta', 'pedido'] &&
         isValidOptionalString('prioridad', 0, 20) &&
         (!('prioridad' in data) || data.prioridad in ['', 'urgente', 'aviso', 'info']) &&
         data.finalizado is bool &&

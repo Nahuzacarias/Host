@@ -698,6 +698,7 @@ function setType(type) {
     document.querySelectorAll(".type-btn").forEach(b => b.classList.toggle("active", b.dataset.type === type));
     $("field-monto").style.display = type === "rva" ? "" : "none";
     $("composer").classList.toggle("is-rva", type === "rva");
+    $("composer").classList.toggle("is-pedido", type === "pedido");
 }
 
 function showColumn(col) {
@@ -747,9 +748,12 @@ async function saveNovedad() {
         if (composerType === "rva" && monto) metaParts.push(`Monto: $${monto}`);
         const metaStr = metaParts.length ? ` (${metaParts.join(" · ")})` : "";
 
+        const logAccion = composerType === "rva" ? "Crear RVA" : (composerType === "pedido" ? "Crear Pedido" : "Crear Novedad");
+        const logEntidad = composerType === "rva" ? "rva" : (composerType === "pedido" ? "pedido" : "novedad");
+
         recordNovedadesLog({
-            accion: composerType === "rva" ? "Crear RVA" : "Crear Novedad",
-            entidad: composerType === "rva" ? "rva" : "novedad",
+            accion: logAccion,
+            entidad: logEntidad,
             entidadId: docRef.id,
             propiedades,
             detalle: `[${formatPropsNames(propiedades)}]${metaStr} "${snippet(texto, 220)}"`
@@ -762,7 +766,7 @@ async function saveNovedad() {
         $("f-monto").value = "";
         $("f-fecha").value = todayISO();
         $("f-texto").focus();
-        toast(composerType === "rva" ? "RVA agregada ✓" : "Novedad agregada ✓");
+        toast(composerType === "rva" ? "RVA agregada ✓" : (composerType === "pedido" ? "Pedido agregado ✓" : "Novedad agregada ✓"));
         if (window.matchMedia("(max-width: 900px)").matches) showColumn(composerType === "rva" ? "rva" : "novedades");
     } catch (err) {
         console.error(err);
@@ -1161,7 +1165,7 @@ function matches(item) {
     const haystack = normalize([
         item.texto, item.apto, item.reserva, item.autor, item.monto, propNames,
         formatFecha(item.fecha), item.fecha, item.finalizadoPor,
-        item.tipo === "rva" ? "rva expedia collect por cobrar" : "novedad"
+        item.tipo === "rva" ? "rva expedia collect por cobrar" : (item.tipo === "pedido" ? "pedido pedidos" : "novedad")
     ].join(" "));
     return term.split(/\s+/).every(w => haystack.includes(w));
 }
@@ -1187,8 +1191,10 @@ function cardHTML(item, isNew) {
     if (item.tipo === "rva" && item.monto) meta.push(`<span class="meta-pill pill-amber" title="Monto">$ ${highlight(item.monto)}</span>`);
 
     const created = tsToDate(item.createdAt);
+    const typeLabel = item.tipo === "rva" ? "RVA" : (item.tipo === "pedido" ? "Pedido" : "Novedad");
+    const typeClass = item.tipo === "rva" ? "tb-amber" : (item.tipo === "pedido" ? "tb-purple" : "tb-blue");
     const typeBadge = item.finalizado
-        ? `<span class="type-badge ${item.tipo === "rva" ? "tb-amber" : "tb-blue"}">${item.tipo === "rva" ? "RVA" : "Novedad"}</span>` : "";
+        ? `<span class="type-badge ${typeClass}">${typeLabel}</span>` : "";
 
     const finInfo = item.finalizado
         ? `<div class="fin-info">✓ Finalizado por <strong>${esc(item.finalizadoPor || "—")}</strong>${item.finalizadoAt ? " · " + timeAgo(tsToDate(item.finalizadoAt)) : ""}</div>` : "";
@@ -1196,7 +1202,7 @@ function cardHTML(item, isNew) {
     const authorClass = "author-" + normalize(item.autor || "x");
 
     return `
-    <article class="card${item.finalizado ? " is-done" : ""}${item.tipo === "rva" ? " is-rva" : ""}${isNew ? " enter" : ""}" data-id="${item.id}">
+    <article class="card${item.finalizado ? " is-done" : ""}${item.tipo === "rva" ? " is-rva" : ""}${item.tipo === "pedido" ? " is-pedido" : ""}${isNew ? " enter" : ""}" data-id="${item.id}">
         <label class="check" title="${item.finalizado ? "Reabrir" : "Marcar como finalizada"}">
             <input type="checkbox" ${item.finalizado ? "checked" : ""} ${canWrite ? "" : "disabled"}>
             <span class="check-box"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
@@ -1219,6 +1225,78 @@ function emptyHTML(text) {
     return `<div class="empty"><div class="empty-icon">✨</div><p>${text}</p></div>`;
 }
 
+function paintPedidosGrouped(pedidos, filtering) {
+    const el = $("list-pedidos");
+    if (!el) return;
+    if (!pedidos.length) {
+        el.innerHTML = emptyHTML(filtering ? "Nada coincide con tu búsqueda." : "Sin pedidos pendientes.");
+        return;
+    }
+
+    const groupsHtml = [];
+    PROPIEDADES.forEach(prop => {
+        if (filterProps.size && !filterProps.has(prop.id)) return;
+        const propItems = pedidos.filter(i => (i.propiedades || []).includes(prop.id));
+        if (!propItems.length) return;
+
+        const cards = propItems.map(i => cardHTML(i, !firstSnapshot && !knownIds.has(i.id))).join("");
+        groupsHtml.push(`
+        <div class="pedido-group" data-prop-group="${prop.id}">
+            <div class="pedido-group-head">
+                <span class="pedido-group-title">
+                    <span class="chip-dot" style="background:${prop.color}"></span>
+                    ${esc(prop.nombre)}
+                    <span class="pedido-group-count">(${propItems.length})</span>
+                </span>
+                <button type="button" class="pedido-copy-btn" data-copy-prop="${prop.id}" title="Copiar pedidos de ${esc(prop.nombre)} para WhatsApp">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span>Copiar</span>
+                </button>
+            </div>
+            ${cards}
+        </div>`);
+    });
+
+    el.innerHTML = groupsHtml.length
+        ? groupsHtml.join("")
+        : emptyHTML("Nada coincide con tu búsqueda.");
+}
+
+async function copyPedidosByProp(propId, btn) {
+    const prop = PROP_BY_ID[propId];
+    if (!prop) return;
+    const propItems = items.filter(i => !isAlertItem(i) && !i.finalizado && i.tipo === "pedido" && (i.propiedades || []).includes(propId) && matches(i));
+    if (!propItems.length) return;
+
+    const lines = propItems.map(i => {
+        const meta = [];
+        if (i.fecha) meta.push(formatFecha(i.fecha));
+        if (i.apto) meta.push(`Apto/Sector: ${i.apto}`);
+        if (i.reserva) meta.push(`Rva: ${i.reserva}`);
+        const prefix = meta.length ? `[${meta.join(" · ")}] ` : "";
+        return `• ${prefix}${i.texto}${i.autor ? ` (${i.autor})` : ""}`;
+    });
+
+    const text = `*Pedidos — ${prop.nombre}*\n${lines.join("\n")}`;
+    try {
+        await navigator.clipboard.writeText(text);
+        if (btn) {
+            const span = btn.querySelector("span");
+            const prev = span ? span.textContent : "";
+            btn.classList.add("copied");
+            if (span) span.textContent = "Copiado ✓";
+            setTimeout(() => {
+                btn.classList.remove("copied");
+                if (span) span.textContent = prev || "Copiar";
+            }, 1800);
+        }
+        toast(`Pedidos de ${prop.nombre} copiados ✓`);
+    } catch (err) {
+        console.error(err);
+        toast("No se pudo copiar al portapapeles.", "err");
+    }
+}
+
 function render() {
     const toTime = (x) => tsToDate(x).getTime();
 
@@ -1234,7 +1312,8 @@ function render() {
     const regularItems = items.filter(i => !isAlertItem(i));
     const visible = regularItems.filter(matches);
 
-    const novedades = visible.filter(i => !i.finalizado && i.tipo !== "rva");
+    const novedades = visible.filter(i => !i.finalizado && i.tipo !== "rva" && i.tipo !== "pedido");
+    const pedidos = visible.filter(i => !i.finalizado && i.tipo === "pedido");
     const rva = visible.filter(i => !i.finalizado && i.tipo === "rva");
     const finalizado = visible.filter(i => i.finalizado)
         .sort((a, b) => toTime(b.finalizadoAt || b.updatedAt) - toTime(a.finalizadoAt || a.updatedAt));
@@ -1251,11 +1330,13 @@ function render() {
     paint("list-novedades", novedades, "Sin novedades pendientes. ¡Todo al día!");
     paint("list-finalizado", finalizado, "Acá aparecen las novedades finalizadas.");
     paint("list-rva", rva, "Sin RVAS por cobrar.");
+    paintPedidosGrouped(pedidos, filtering);
 
     items.forEach(i => knownIds.add(i.id));
 
     const set = (id, n) => { const el = $(id); if (el) el.textContent = n; };
     set("count-novedades", novedades.length); set("tab-count-novedades", novedades.length);
+    set("count-pedidos", pedidos.length); set("tab-count-pedidos", pedidos.length);
     set("count-finalizado", finalizado.length); set("tab-count-finalizado", finalizado.length);
     set("count-rva", rva.length); set("tab-count-rva", rva.length);
 }
@@ -1297,6 +1378,11 @@ document.addEventListener("DOMContentLoaded", () => {
         toggleFinalizado(card.dataset.id, input.checked, card);
     });
     $("board").addEventListener("click", (e) => {
+        const copyBtn = e.target.closest("[data-copy-prop]");
+        if (copyBtn) {
+            copyPedidosByProp(copyBtn.dataset.copyProp, copyBtn);
+            return;
+        }
         const del = e.target.closest(".del");
         if (del) removeItem(del.closest(".card").dataset.id);
     });

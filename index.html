@@ -521,6 +521,7 @@
                     <div class="composer-head">
                         <div class="type-toggle" id="nv-type-toggle" role="tablist">
                             <button type="button" class="type-btn active" data-type="novedad" role="tab"><span class="dot dot-blue"></span> Novedad</button>
+                            <button type="button" class="type-btn" data-type="pedido" role="tab"><span class="dot dot-purple"></span> Pedidos</button>
                             <button type="button" class="type-btn" data-type="rva" role="tab"><span class="dot dot-amber"></span> RVA Expedia Collect</button>
                         </div>
                         <div class="writing-as" id="nv-writing-as"></div>
@@ -583,6 +584,7 @@
 
                 <nav class="col-tabs" id="nv-col-tabs">
                     <button class="col-tab active" data-col="novedades">Novedades <b id="nv-tab-count-novedades">0</b></button>
+                    <button class="col-tab" data-col="pedidos">Pedidos <b id="nv-tab-count-pedidos">0</b></button>
                     <button class="col-tab" data-col="finalizado">Finalizado <b id="nv-tab-count-finalizado">0</b></button>
                     <button class="col-tab" data-col="rva">RVAS por cobrar <b id="nv-tab-count-rva">0</b></button>
                 </nav>
@@ -591,6 +593,10 @@
                     <div class="column col-novedades active" data-col="novedades">
                         <div class="column-head"><span class="dot dot-blue"></span><h3>Novedades</h3><span class="count" id="nv-count-novedades">0</span></div>
                         <div class="column-body" id="nv-list-novedades"></div>
+                    </div>
+                    <div class="column col-pedidos" data-col="pedidos">
+                        <div class="column-head"><span class="dot dot-purple"></span><h3>Pedidos</h3><span class="count" id="nv-count-pedidos">0</span></div>
+                        <div class="column-body" id="nv-list-pedidos"></div>
                     </div>
                     <div class="column col-finalizado" data-col="finalizado">
                         <div class="column-head"><span class="dot dot-green"></span><h3>Finalizado</h3><span class="count" id="nv-count-finalizado">0</span></div>
