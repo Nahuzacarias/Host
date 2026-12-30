@@ -1384,6 +1384,142 @@ function shouldAddCopyButton(headers, cellHtml, colIndex, rowIndex) {
     return hasAnchor || header.includes('usuario') || header.includes('contraseña') || header.includes('link') || header.includes('código') || header.includes('codigo');
 }
 
+function isPasswordColumnHeader(headerText) {
+    const header = String(headerText || '').toLowerCase();
+    return header.includes('contraseña') || header.includes('contrasena');
+}
+
+function buildPasswordKey(hotelId, subsectionId, sectionIndex, rowIndex, colIndex) {
+    return `${hotelId}__${subsectionId}__s${sectionIndex}__r${rowIndex}__c${colIndex}`
+        .replace(/[^a-zA-Z0-9_-]/g, '_')
+        .slice(0, 128);
+}
+
+function createEditablePasswordCell({
+    passwordKey,
+    hotelId,
+    hotelName,
+    subsectionId,
+    sectionName,
+    label,
+    defaultValue
+}) {
+    const currentVal = window.passwordSystem
+        ? window.passwordSystem.getPassword(passwordKey, defaultValue)
+        : defaultValue;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'cell-with-copy password-edit-wrapper';
+    wrapper.dataset.passwordKey = passwordKey;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'password-edit-input';
+    input.value = currentVal;
+    input.dataset.savedValue = currentVal;
+    input.placeholder = 'Sin contraseña';
+    input.setAttribute('aria-label', `Contraseña de ${label || 'registro'}`);
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'password-save-btn';
+    saveBtn.textContent = 'Guardar';
+    saveBtn.disabled = true;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = 'Copiar';
+    copyBtn.addEventListener('click', () => copyCellValue(input.value));
+
+    const syncDirtyState = () => {
+        const isDirty = input.value !== input.dataset.savedValue;
+        saveBtn.disabled = !isDirty;
+        saveBtn.classList.toggle('is-dirty', isDirty);
+        if (isDirty) {
+            saveBtn.classList.remove('is-saved');
+            saveBtn.textContent = 'Guardar';
+        }
+    };
+
+    const handleSave = async () => {
+        if (!window.passwordSystem || typeof window.passwordSystem.savePassword !== 'function') {
+            alert('El sistema de guardado todavía se está inicializando.');
+            return;
+        }
+        const newVal = input.value;
+        const prevVal = input.dataset.savedValue ?? '';
+        if (newVal === prevVal) return;
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Guardando...';
+        try {
+            await window.passwordSystem.savePassword({
+                key: passwordKey,
+                hotelId,
+                hotelName,
+                subsectionId,
+                sectionName,
+                label,
+                value: newVal,
+                previousValue: prevVal
+            });
+            input.dataset.savedValue = newVal;
+            saveBtn.classList.remove('is-dirty');
+            saveBtn.classList.add('is-saved');
+            saveBtn.textContent = 'Guardado ✓';
+            setTimeout(() => {
+                if (input.value === input.dataset.savedValue) {
+                    saveBtn.classList.remove('is-saved');
+                    saveBtn.textContent = 'Guardar';
+                    saveBtn.disabled = true;
+                }
+            }, 1600);
+        } catch (err) {
+            console.error('Error guardando contraseña:', err);
+            alert(err?.message || 'No se pudo guardar la contraseña en Firebase.');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Guardar';
+            saveBtn.classList.add('is-dirty');
+        }
+    };
+
+    input.addEventListener('input', syncDirtyState);
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            handleSave();
+        }
+    });
+    saveBtn.addEventListener('click', handleSave);
+
+    wrapper.appendChild(input);
+    wrapper.appendChild(saveBtn);
+    wrapper.appendChild(copyBtn);
+    return wrapper;
+}
+
+window.addEventListener('ippa:passwords-updated', () => {
+    if (!window.passwordSystem) return;
+    document.querySelectorAll('.password-edit-wrapper[data-password-key]').forEach((wrapper) => {
+        const key = wrapper.dataset.passwordKey;
+        const input = wrapper.querySelector('.password-edit-input');
+        const saveBtn = wrapper.querySelector('.password-save-btn');
+        if (!key || !input) return;
+        const remoteVal = window.passwordSystem.getPassword(key, input.dataset.savedValue ?? '');
+        const isEditing = document.activeElement === input || input.value !== input.dataset.savedValue;
+        if (!isEditing && input.value !== remoteVal) {
+            input.value = remoteVal;
+            input.dataset.savedValue = remoteVal;
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.classList.remove('is-dirty', 'is-saved');
+                saveBtn.textContent = 'Guardar';
+            }
+        }
+    });
+});
+
 
 function renderCocherasIndependenciaSection(section, tableContainer) {
     const sectionWrapper = document.createElement('div');
@@ -1752,9 +1888,18 @@ function runGlobalSearch() {
     const matches = [];
     Object.entries(hotelsData).forEach(([hotelId, hotel]) => {
         Object.entries(hotel.subsections || {}).forEach(([subsectionId, subsection]) => {
-            (subsection.sections || []).forEach((section) => {
-                (section.data || []).slice(1).forEach((row) => {
-                    const combined = row.map((cell) => String(cell).toLowerCase()).join(' ');
+            (subsection.sections || []).forEach((section, sectionIndex) => {
+                const headers = section.data?.[0] || [];
+                (section.data || []).slice(1).forEach((row, idxOffset) => {
+                    const rowIndex = idxOffset + 1;
+                    const effectiveRow = row.map((cell, colIndex) => {
+                        if (isPasswordColumnHeader(headers[colIndex]) && window.passwordSystem) {
+                            const key = buildPasswordKey(hotelId, subsectionId, sectionIndex, rowIndex, colIndex);
+                            return window.passwordSystem.getPassword(key, getPlainCellValue(String(cell)));
+                        }
+                        return cell;
+                    });
+                    const combined = effectiveRow.map((cell) => String(cell).toLowerCase()).join(' ');
                     if (combined.includes(query)) {
                         matches.push({
                             hotelId,
@@ -1762,7 +1907,7 @@ function runGlobalSearch() {
                             hotelName: hotel.name,
                             subsectionTitle: subsection.title,
                             sectionName: section.name,
-                            row
+                            row: effectiveRow
                         });
                     }
                 });
@@ -1915,7 +2060,7 @@ function showSubsection(hotelId, subsectionId) {
     const isBankDataSubsection = subsectionId === 'bankData';
 
     // Dibujar las tablas
-    subsection.sections.forEach(section => {
+    subsection.sections.forEach((section, sectionIndex) => {
         if (section.name) {
             const sectionTitle = document.createElement('div');
             sectionTitle.className = section.struck ? 'section-title bank-copy-struck' : 'section-title';
@@ -1970,7 +2115,20 @@ function showSubsection(hotelId, subsectionId) {
                 if (index > 0) {
                     element.setAttribute('data-label', headers[colIndex] || '');
                 }
-                if (index > 0 && shouldAddCopyButton(headers, String(cell), colIndex, index)) {
+                if (index > 0 && isPasswordColumnHeader(headers[colIndex])) {
+                    const passwordKey = buildPasswordKey(hotelId, subsectionId, sectionIndex, index, colIndex);
+                    const defaultPlain = getPlainCellValue(String(cell));
+                    const editableCell = createEditablePasswordCell({
+                        passwordKey,
+                        hotelId,
+                        hotelName: hotel.name,
+                        subsectionId,
+                        sectionName: section.name || subsection.title || '',
+                        label: getPlainCellValue(String(row[0] || '')),
+                        defaultValue: defaultPlain
+                    });
+                    element.appendChild(editableCell);
+                } else if (index > 0 && shouldAddCopyButton(headers, String(cell), colIndex, index)) {
                     const plainValue = getPlainCellValue(String(cell));
                     const wrapper = document.createElement('div');
                     wrapper.className = 'cell-with-copy';

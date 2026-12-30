@@ -631,6 +631,58 @@ td { color: #d1d9e8; line-height: 1.6; }
   cursor: pointer;
 }
 
+.password-edit-wrapper {
+  gap: 6px;
+}
+
+.password-edit-input {
+  flex: 1;
+  min-width: 110px;
+  background: #0e1117;
+  color: #e2e8f0;
+  border: 1px solid #1e2738;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.password-edit-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.password-save-btn {
+  border: 1px solid #1e2738;
+  background: #13181f;
+  color: #64748b;
+  border-radius: 6px;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: not-allowed;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.password-save-btn.is-dirty {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.password-save-btn.is-dirty:hover {
+  background: #1d4ed8;
+}
+
+.password-save-btn.is-saved {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #34d399;
+}
+
 .bank-copy-wrapper {
   background-color: #13181f;
   border: 1px solid #1e2738;
@@ -1595,6 +1647,11 @@ a:hover { color: #ffffff; text-decoration: underline; }
     min-width: 0;
     word-break: break-word;
     text-align: right;
+  }
+
+  .password-edit-input {
+    width: 100%;
+    min-width: 0;
   }
 
   /* Procedimientos / celdas HTML amplias (1 columna) */

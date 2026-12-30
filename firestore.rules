@@ -84,6 +84,21 @@ rules_version = '2';
 //   - timestamp: string (required, 1..64 chars) - Client ISO 8601 timestamp string
 //   - createdAt: timestamp (required, == request.time) - Server timestamp
 //
+// Collection: table_passwords
+// Document ID: {passwordKey}
+// Fields:
+//   - key: string (required, matches passwordKey, 1..128 chars) - Password entry key
+//   - hotelId: string (required, 1..64 chars) - Hotel identifier
+//   - hotelName: string (required, 0..120 chars) - Hotel display name
+//   - subsectionId: string (required, 1..64 chars) - Subsection identifier
+//   - sectionName: string (required, 0..150 chars) - Section display name
+//   - label: string (required, 0..200 chars) - Password entry label
+//   - value: string (required, 0..200 chars) - Password value
+//   - previousValue: string (optional, 0..200 chars) - Previous password value
+//   - updatedBy: string (required, 0..100 chars) - Name of user who last updated the entry
+//   - updatedByUid: string (required, 1..128 chars, == request.auth.uid) - UID of user who last updated the entry
+//   - updatedAt: string (required, 1..64 chars) - ISO timestamp string of last update
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -399,6 +414,49 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidTablePassword(data, passwordKey) {
+      let allowedFields = [
+        'key',
+        'hotelId',
+        'hotelName',
+        'subsectionId',
+        'sectionName',
+        'label',
+        'value',
+        'previousValue',
+        'updatedBy',
+        'updatedByUid',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'key',
+        'hotelId',
+        'hotelName',
+        'subsectionId',
+        'sectionName',
+        'label',
+        'value',
+        'updatedBy',
+        'updatedByUid',
+        'updatedAt'
+      ];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength('key', 1, 128) &&
+        data.key == passwordKey &&
+        validStringLength('hotelId', 1, 64) &&
+        validStringLength('hotelName', 0, 120) &&
+        validStringLength('subsectionId', 1, 64) &&
+        validStringLength('sectionName', 0, 150) &&
+        validStringLength('label', 0, 200) &&
+        validStringLength('value', 0, 200) &&
+        isValidOptionalString('previousValue', 0, 200) &&
+        validStringLength('updatedBy', 0, 100) &&
+        validStringLength('updatedByUid', 1, 128) &&
+        data.updatedByUid == request.auth.uid &&
+        validStringLength('updatedAt', 1, 64);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -510,7 +568,20 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // 6. Default Deny for all other paths
+    // 6. Table Passwords Collection
+    match /table_passwords/{passwordKey} {
+      // Any active authenticated user can read password entries
+      allow get, list: if isActiveUser();
+
+      // Any active authenticated user can create or update password entries
+      allow create, update: if isActiveUser() &&
+        isValidTablePassword(request.resource.data, passwordKey);
+
+      // Only administrators can delete password entries
+      allow delete: if isAdmin();
+    }
+
+    // 7. Default Deny for all other paths
     match /{document=**} {
       allow read, write: if false;
     }

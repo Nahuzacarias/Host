@@ -430,6 +430,7 @@ function applyUserPermissions(profile) {
         cocherasWidget.style.display = "block";
     }
     initCocherasListener();
+    initPasswordsListener();
 }
 
 // Verificar acceso autenticado y activo antes de mostrar cualquier propiedad o clave
@@ -1892,3 +1893,113 @@ window.cocherasSystem = {
 document.addEventListener("DOMContentLoaded", () => {
     setupCocherasWidget();
 });
+
+// ============================================================================
+// SISTEMA DE CONTRASEÑAS EDITABLES EN TABLAS (SINCRONIZADO CON FIREBASE + LOGS)
+// ============================================================================
+
+const TABLE_PASSWORDS_STORAGE_KEY = "ippa_table_passwords";
+let tablePasswordsMap = {};
+let unsubscribePasswordsListener = null;
+
+try {
+    const cachedPasswords = localStorage.getItem(TABLE_PASSWORDS_STORAGE_KEY);
+    if (cachedPasswords) {
+        const parsed = JSON.parse(cachedPasswords);
+        if (parsed && typeof parsed === "object") {
+            tablePasswordsMap = parsed;
+        }
+    }
+} catch (e) {
+    console.warn("Aviso al leer caché local de contraseñas:", e);
+}
+
+function notifyPasswordsUpdated() {
+    try {
+        window.dispatchEvent(new CustomEvent("ippa:passwords-updated", { detail: tablePasswordsMap }));
+    } catch (e) {}
+}
+
+function initPasswordsListener() {
+    if (unsubscribePasswordsListener) return;
+    try {
+        const colRef = collection(db, "table_passwords");
+        unsubscribePasswordsListener = onSnapshot(colRef, (snapshot) => {
+            const nextMap = {};
+            snapshot.forEach(docSnap => {
+                nextMap[docSnap.id] = docSnap.data();
+            });
+            tablePasswordsMap = nextMap;
+            try {
+                localStorage.setItem(TABLE_PASSWORDS_STORAGE_KEY, JSON.stringify(tablePasswordsMap));
+            } catch (e) {}
+            notifyPasswordsUpdated();
+        }, (err) => {
+            console.warn("Aviso en listener Firebase de contraseñas:", err);
+        });
+    } catch (e) {
+        console.error("Error iniciando escucha de contraseñas en Firebase:", e);
+    }
+}
+
+async function saveTablePassword({ key, hotelId, hotelName, subsectionId, sectionName, label, value, previousValue }) {
+    if (!window.isUserAuthenticated() || !currentUser) {
+        throw new Error("Debés iniciar sesión con una cuenta activa para modificar contraseñas.");
+    }
+
+    const cleanKey = String(key || "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 128);
+    if (!cleanKey) {
+        throw new Error("Identificador de contraseña inválido.");
+    }
+
+    const cleanValue = String(value ?? "").slice(0, 200);
+    const cleanPrev = String(previousValue ?? "").slice(0, 200);
+    const username = String(currentUserProfile?.username || getUsernameFromEmail(currentUser.email || "") || "Usuario").slice(0, 100);
+    const displayName = String(currentUserProfile?.displayName || username).slice(0, 100);
+
+    const payload = {
+        key: cleanKey,
+        hotelId: String(hotelId || "").slice(0, 64),
+        hotelName: String(hotelName || "").slice(0, 120),
+        subsectionId: String(subsectionId || "").slice(0, 64),
+        sectionName: String(sectionName || "").slice(0, 150),
+        label: String(label || "").slice(0, 200),
+        value: cleanValue,
+        previousValue: cleanPrev,
+        updatedBy: displayName,
+        updatedByUid: currentUser.uid,
+        updatedAt: new Date().toISOString()
+    };
+
+    const docRef = doc(db, "table_passwords", cleanKey);
+    await setDoc(docRef, payload, { merge: true });
+
+    tablePasswordsMap[cleanKey] = payload;
+    try {
+        localStorage.setItem(TABLE_PASSWORDS_STORAGE_KEY, JSON.stringify(tablePasswordsMap));
+    } catch (e) {}
+
+    const locationParts = [payload.hotelName, payload.sectionName || payload.subsectionId, payload.label].filter(Boolean);
+    await logAdminActivity(
+        "Cambio de contraseña (Tabla)",
+        `${locationParts.join(" › ")}: "${cleanPrev}" → "${cleanValue}"`
+    );
+
+    notifyPasswordsUpdated();
+    return payload;
+}
+
+window.passwordSystem = {
+    getPassword(key, fallback = "") {
+        const entry = tablePasswordsMap[key];
+        if (entry && typeof entry.value === "string") {
+            return entry.value;
+        }
+        return fallback;
+    },
+    getEntry(key) {
+        return tablePasswordsMap[key] || null;
+    },
+    savePassword: saveTablePassword,
+    getAll: () => ({ ...tablePasswordsMap })
+};
