@@ -1,6 +1,10 @@
 # Base operativa local: no va a GitHub (fotos, videos y docs internos)
 /Base de datos iPPA/
 /backups/
+node_modules/
+package-lock.json
+firestore-debug.log
+firebase-debug.log
 *.mp4
 *.mov
 *.avi

@@ -1,0 +1,15 @@
+﻿{
+  "name": "ippa-host-tests",
+  "private": true,
+  "type": "module",
+  "description": "Pruebas de reglas de Firestore y del sistema de cocheras (emulador)",
+  "scripts": {
+    "test": "npx -y firebase-tools@13 emulators:exec --only firestore --project demo-ippa \"node --test --test-concurrency=1 tests/\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "10.13.2",
+    "jsdom": "^24.1.0"
+  }
+}
+

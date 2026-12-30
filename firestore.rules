@@ -45,6 +45,7 @@ rules_version = '2';
 //   - fechaCheckout: string (required, 0..40 chars) - Checkout date string
 //   - updatedAt: string or null (optional, 0..64 chars) - Last update ISO string
 //   - updatedBy: string (required, 0..100 chars) - User who last updated the record
+//   - updatedByUid: string (required, 1..128 chars, must equal request.auth.uid) - Author uid for audit trail
 //
 // Collection: novedades
 // Document ID: {novedadId} (Auto-generated) - Hotel front-desk news & critical alerts board
@@ -320,7 +321,8 @@ service cloud.firestore {
         'departamento',
         'fechaCheckout',
         'updatedAt',
-        'updatedBy'
+        'updatedBy',
+        'updatedByUid'
       ];
       let requiredFields = [
         'id',
@@ -330,20 +332,24 @@ service cloud.firestore {
         'nombreApellido',
         'departamento',
         'fechaCheckout',
-        'updatedBy'
+        'updatedBy',
+        'updatedByUid'
       ];
       return cocheraId in ['30', '33', '34', '35', '36'] &&
         hasOnlyAllowedFields(allowedFields) &&
         hasRequiredFields(requiredFields) &&
         data.id is string && data.id == cocheraId &&
         data.numero is int && data.numero in [30, 33, 34, 35, 36] &&
+        data.numero == int(cocheraId) &&
         validStringLength('vehiculo', 0, 150) &&
         validStringLength('patente', 0, 30) &&
         validStringLength('nombreApellido', 0, 150) &&
         validStringLength('departamento', 0, 30) &&
         validStringLength('fechaCheckout', 0, 40) &&
         isValidOptionalNullableString('updatedAt', 0, 64) &&
-        validStringLength('updatedBy', 0, 100);
+        validStringLength('updatedBy', 0, 100) &&
+        validStringLength('updatedByUid', 1, 128) &&
+        data.updatedByUid == request.auth.uid;
     }
 
     function isValidNovedad(data) {
