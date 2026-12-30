@@ -73,11 +73,9 @@
                                 name: 'Milenia Vidt — Se puede hacer código',
                                 customRender: 'masterDoorNotes',
                                 items: ['802', 'Piso 7', 'Piso 3', 'Piso 1'],
-                                note: 'Hab 603 es la única que abre con',
-                                noteCode: '0060300#',
                                 data: [
                                     ['Detalle'],
-                                    ['Milenia Vidt Se puede hacer código: 802, Piso 7, Piso 3, Piso 1. Hab 603 es la única que abre con 0060300#']
+                                    ['Milenia Vidt Se puede hacer código: 802, Piso 7, Piso 3, Piso 1.']
                                 ]
                             }
                         ]
