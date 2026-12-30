@@ -1,0 +1,38 @@
+name: Daily Firestore Backup
+
+on:
+  schedule:
+    # Todos los días a las 06:00 UTC (03:00 AM hora Argentina UTC-3)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install firebase-admin in temporary directory
+        run: npm install --prefix /tmp/backup-deps --no-audit --no-fund firebase-admin
+
+      - name: Export Firestore collections to JSON
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          NODE_PATH: /tmp/backup-deps/node_modules
+        run: node .github/scripts/backup-firestore.cjs
+
+      - name: Upload backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-backup-${{ github.run_id }}
+          path: backups/
+          retention-days: 90

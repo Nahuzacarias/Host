@@ -1,5 +1,6 @@
 # Base operativa local: no va a GitHub (fotos, videos y docs internos)
 /Base de datos iPPA/
+/backups/
 *.mp4
 *.mov
 *.avi
