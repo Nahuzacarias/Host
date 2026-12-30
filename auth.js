@@ -1615,9 +1615,39 @@ function renderAllCocherasViews() {
     }
 }
 
+function formatCocheraChangeDetails(id, prev = {}, next = {}) {
+    const fields = [
+        ["vehiculo", "Vehículo"],
+        ["patente", "Patente"],
+        ["nombreApellido", "Huésped"],
+        ["departamento", "Depto"],
+        ["fechaCheckout", "Check-out"]
+    ];
+    const diffs = [];
+    for (const [key, label] of fields) {
+        const oldVal = String(prev[key] || "").trim();
+        const newVal = String(next[key] || "").trim();
+        if (oldVal !== newVal) {
+            diffs.push(`${label}: "${oldVal || "-"}" → "${newVal || "-"}"`);
+        }
+    }
+    if (diffs.length > 0) {
+        return `Cochera ${id} (${diffs.join(" | ")})`;
+    }
+    return `Cochera ${id} (sin cambios en campos; Vehículo: "${next.vehiculo || "-"}", Patente: "${next.patente || "-"}", Huésped: "${next.nombreApellido || "-"}")`;
+}
+
+function hasCocheraChanged(prev = {}, next = {}) {
+    return ["vehiculo", "patente", "nombreApellido", "departamento", "fechaCheckout"].some(
+        (key) => String(prev[key] || "").trim() !== String(next[key] || "").trim()
+    );
+}
+
 async function saveCochera(id, prefix = "") {
     id = String(id);
     if (!COCHERAS_CONFIG.includes(id)) return false;
+
+    const prevRecord = { ...(cocherasData[id] || {}) };
 
     const vehiculoEl = (prefix && document.getElementById(`${prefix}cochera-vehiculo-${id}`)) ||
                        document.getElementById(`cochera-vehiculo-${id}`) ||
@@ -1681,10 +1711,12 @@ async function saveCochera(id, prefix = "") {
     } catch (e) {}
 
     if (savedToFirebase) {
+        await logAdminActivity("Modificación de cochera", formatCocheraChangeDetails(id, prevRecord, updated));
         showAdminToast(`Cochera ${id} guardada en Firebase`);
         updateCocherasSyncBadge(true);
         return true;
     } else {
+        await logAdminActivity("Modificación de cochera (Local)", formatCocheraChangeDetails(id, prevRecord, updated));
         showAdminToast(`Cochera ${id} guardada localmente`);
         updateCocherasSyncBadge(false);
         return false;
@@ -1696,6 +1728,8 @@ async function clearCochera(id, prefix = "") {
     if (!COCHERAS_CONFIG.includes(id)) return;
     const ok = confirm(`¿Estás seguro de que deseas liberar la Cochera ${id}? Se borrarán los datos del vehículo y huésped.`);
     if (!ok) return;
+
+    const prevRecord = { ...(cocherasData[id] || {}) };
 
     const currentUserIdentifier = currentUserProfile?.displayName || (currentUser?.email ? currentUser.email.split("@")[0] : "Host");
     const emptyRecord = {
@@ -1740,9 +1774,17 @@ async function clearCochera(id, prefix = "") {
     } catch (e) {}
 
     if (clearedInFirebase) {
+        await logAdminActivity(
+            "Liberación de cochera",
+            `Cochera ${id} liberada (antes: Huésped "${prevRecord.nombreApellido || "-"}", Vehículo "${prevRecord.vehiculo || "-"}", Patente "${prevRecord.patente || "-"}", Depto "${prevRecord.departamento || "-"}")`
+        );
         showAdminToast(`Cochera ${id} liberada en Firebase`);
         updateCocherasSyncBadge(true);
     } else {
+        await logAdminActivity(
+            "Liberación de cochera (Local)",
+            `Cochera ${id} liberada localmente (antes: Huésped "${prevRecord.nombreApellido || "-"}", Patente "${prevRecord.patente || "-"}")`
+        );
         showAdminToast(`Cochera ${id} liberada localmente`);
         updateCocherasSyncBadge(false);
     }
@@ -1750,7 +1792,9 @@ async function clearCochera(id, prefix = "") {
 
 async function saveAllCocheras(prefix = "") {
     showAdminToast("Guardando cocheras en Firebase...");
+    const changedLogs = [];
     for (const id of COCHERAS_CONFIG) {
+        const prevRecord = { ...(cocherasData[id] || {}) };
         const vehiculoEl = (prefix && document.getElementById(`${prefix}cochera-vehiculo-${id}`)) ||
                            document.getElementById(`cochera-vehiculo-${id}`) ||
                            document.getElementById(`emb-cochera-vehiculo-${id}`);
@@ -1769,7 +1813,7 @@ async function saveAllCocheras(prefix = "") {
 
         const currentUserIdentifier = currentUserProfile?.displayName || (currentUser?.email ? currentUser.email.split("@")[0] : "Host");
 
-        cocherasData[id] = {
+        const nextRecord = {
             id,
             numero: parseInt(id, 10),
             vehiculo: (vehiculoEl ? vehiculoEl.value.trim() : (cocherasData[id]?.vehiculo || "")).slice(0, 120),
@@ -1780,6 +1824,10 @@ async function saveAllCocheras(prefix = "") {
             updatedAt: new Date().toISOString(),
             updatedBy: String(currentUserIdentifier).slice(0, 100)
         };
+        cocherasData[id] = nextRecord;
+        if (hasCocheraChanged(prevRecord, nextRecord)) {
+            changedLogs.push(formatCocheraChangeDetails(id, prevRecord, nextRecord));
+        }
     }
 
     try {
@@ -1813,9 +1861,15 @@ async function saveAllCocheras(prefix = "") {
     }
 
     if (allSaved) {
+        if (changedLogs.length > 0) {
+            await logAdminActivity("Modificación masiva de cocheras", changedLogs.join(" || "));
+        }
         showAdminToast("Todas las cocheras guardadas en Firebase");
         updateCocherasSyncBadge(true);
     } else {
+        if (changedLogs.length > 0) {
+            await logAdminActivity("Modificación masiva de cocheras (Local)", changedLogs.join(" || "));
+        }
         showAdminToast("Cocheras guardadas localmente");
         updateCocherasSyncBadge(false);
     }
