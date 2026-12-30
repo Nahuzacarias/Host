@@ -1503,28 +1503,28 @@ function generateCocheraCardHtml(id, data, prefix = "") {
             <div class="cochera-card-body">
                 <div class="cochera-field-group">
                     <label for="${prefix}cochera-vehiculo-${id}">Vehículo</label>
-                    <input type="text" id="${prefix}cochera-vehiculo-${id}" data-cochera="${id}" data-field="vehiculo" class="cochera-input" placeholder="Ej: Toyota Corolla blanco" value="${escapeHtml(data?.vehiculo || '')}">
+                    <input type="text" id="${prefix}cochera-vehiculo-${id}" data-cochera="${id}" data-field="vehiculo" class="cochera-input" autocomplete="off" placeholder="Ej: Toyota Corolla blanco" value="${escapeHtml(data?.vehiculo || '')}">
                 </div>
 
                 <div class="cochera-field-group">
                     <label for="${prefix}cochera-patente-${id}">Patente</label>
-                    <input type="text" id="${prefix}cochera-patente-${id}" data-cochera="${id}" data-field="patente" class="cochera-input cochera-input-patente" placeholder="Ej: AF 123 CD" value="${escapeHtml(data?.patente || '')}">
+                    <input type="text" id="${prefix}cochera-patente-${id}" data-cochera="${id}" data-field="patente" class="cochera-input cochera-input-patente" autocomplete="off" placeholder="Ej: AF 123 CD" value="${escapeHtml(data?.patente || '')}">
                 </div>
 
                 <div class="cochera-field-group">
                     <label for="${prefix}cochera-nombre-${id}">Nombre y Apellido</label>
-                    <input type="text" id="${prefix}cochera-nombre-${id}" data-cochera="${id}" data-field="nombre" class="cochera-input" placeholder="Huésped titular" value="${escapeHtml(data?.nombreApellido || '')}">
+                    <input type="text" id="${prefix}cochera-nombre-${id}" data-cochera="${id}" data-field="nombre" class="cochera-input" autocomplete="off" placeholder="Huésped titular" value="${escapeHtml(data?.nombreApellido || '')}">
                 </div>
 
                 <div class="cochera-field-row">
                     <div class="cochera-field-group" style="flex: 1;">
                         <label for="${prefix}cochera-depto-${id}">Departamento</label>
-                        <input type="text" id="${prefix}cochera-depto-${id}" data-cochera="${id}" data-field="depto" class="cochera-input" placeholder="Ej: 14D" value="${escapeHtml(data?.departamento || '')}">
+                        <input type="text" id="${prefix}cochera-depto-${id}" data-cochera="${id}" data-field="depto" class="cochera-input" autocomplete="off" placeholder="Ej: 14D" value="${escapeHtml(data?.departamento || '')}">
                     </div>
 
                     <div class="cochera-field-group" style="flex: 1.3;">
                         <label for="${prefix}cochera-checkout-${id}">Fecha de Check Out</label>
-                        <input type="date" id="${prefix}cochera-checkout-${id}" data-cochera="${id}" data-field="checkout" class="cochera-input cochera-input-date" value="${escapeHtml(data?.fechaCheckout || '')}">
+                        <input type="date" id="${prefix}cochera-checkout-${id}" data-cochera="${id}" data-field="checkout" class="cochera-input cochera-input-date" autocomplete="off" value="${escapeHtml(data?.fechaCheckout || '')}">
                     </div>
                 </div>
             </div>
@@ -1550,20 +1550,37 @@ function generateCocheraCardHtml(id, data, prefix = "") {
 
 function renderGrid(container, prefix = "") {
     if (!container) return;
+
+    const alreadyRendered = COCHERAS_CONFIG.every(id => document.getElementById(`${prefix}cochera-card-${id}`));
+    if (alreadyRendered) {
+        syncGridInputsFromData(prefix);
+        return;
+    }
+
     container.innerHTML = COCHERAS_CONFIG.map(id => generateCocheraCardHtml(id, cocherasData[id], prefix)).join("");
 
-    // Asignar listeners de auto-mayúsculas y enter para guardar
+    // Asignar listeners de dirty-tracking, auto-mayúsculas y enter para guardar
     COCHERAS_CONFIG.forEach(id => {
         const patenteEl = document.getElementById(`${prefix}cochera-patente-${id}`);
         if (patenteEl) {
             patenteEl.addEventListener("input", (e) => {
-                e.target.value = e.target.value.toUpperCase();
+                const start = e.target.selectionStart;
+                const end = e.target.selectionEnd;
+                const upper = e.target.value.toUpperCase();
+                if (e.target.value !== upper) {
+                    e.target.value = upper;
+                    try { e.target.setSelectionRange(start, end); } catch (err) {}
+                }
             });
         }
 
         const cardEl = document.getElementById(`${prefix}cochera-card-${id}`);
         if (cardEl) {
             cardEl.querySelectorAll("input").forEach(input => {
+                input.dataset.dirty = "false";
+                input.addEventListener("input", () => {
+                    input.dataset.dirty = "true";
+                });
                 input.addEventListener("keydown", (e) => {
                     if (e.key === "Enter") {
                         e.preventDefault();
@@ -1575,43 +1592,86 @@ function renderGrid(container, prefix = "") {
     });
 }
 
+function syncGridInputsFromData(prefix = "") {
+    const fieldMap = [
+        ["vehiculo", "vehiculo"],
+        ["patente", "patente"],
+        ["nombre", "nombreApellido"],
+        ["depto", "departamento"],
+        ["checkout", "fechaCheckout"]
+    ];
+
+    COCHERAS_CONFIG.forEach(id => {
+        const data = cocherasData[id] || {};
+        const cardEl = document.getElementById(`${prefix}cochera-card-${id}`);
+        if (!cardEl) return;
+
+        fieldMap.forEach(([domField, dataKey]) => {
+            const input = document.getElementById(`${prefix}cochera-${domField}-${id}`);
+            if (!input) return;
+            const isFocused = document.activeElement === input;
+            const isDirty = input.dataset.dirty === "true";
+            if (!isFocused && !isDirty) {
+                const nextVal = data[dataKey] || "";
+                if (input.value !== nextVal) {
+                    input.value = nextVal;
+                }
+            }
+        });
+
+        const hasData = Boolean((data?.vehiculo || "").trim() || (data?.patente || "").trim() || (data?.nombreApellido || "").trim());
+        cardEl.classList.toggle("is-occupied", hasData);
+        cardEl.classList.toggle("is-free", !hasData);
+
+        const statusContainer = cardEl.querySelector(".cochera-card-status");
+        if (statusContainer) {
+            statusContainer.innerHTML = hasData
+                ? '<span class="cochera-status-badge status-occupied"><span class="status-dot red"></span> Ocupada</span>'
+                : '<span class="cochera-status-badge status-free"><span class="status-dot green"></span> Libre</span>';
+        }
+
+        let formattedDate = "Sin registros previos";
+        if (data?.updatedAt) {
+            try {
+                const d = new Date(data.updatedAt);
+                formattedDate = d.toLocaleString("es-AR", {
+                    day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit"
+                });
+            } catch (e) {
+                formattedDate = data.updatedAt;
+            }
+        }
+        const updatedByText = data?.updatedBy ? `por ${escapeHtml(data.updatedBy)}` : "";
+        const metaEl = cardEl.querySelector(".cochera-meta-info");
+        if (metaEl) {
+            metaEl.title = `${formattedDate} ${updatedByText}`.trim();
+            metaEl.textContent = `🕒 ${formattedDate} ${updatedByText}`.trim();
+        }
+    });
+}
+
+function clearCocheraDirtyFlags(id) {
+    ["", "emb-"].forEach(prefix => {
+        const cardEl = document.getElementById(`${prefix}cochera-card-${id}`);
+        if (cardEl) {
+            cardEl.querySelectorAll("input").forEach(input => {
+                input.dataset.dirty = "false";
+            });
+        }
+    });
+}
+
 function renderAllCocherasViews() {
     updateCocherasTabBadge();
 
     const drawerContainer = document.getElementById("cocheras-grid-container");
     if (drawerContainer) {
-        const active = document.activeElement;
-        const activeId = active ? active.id : null;
-        const sStart = active?.selectionStart;
-        const sEnd = active?.selectionEnd;
-
         renderGrid(drawerContainer, "");
-
-        if (activeId && !activeId.startsWith("emb-") && activeId.includes("cochera-")) {
-            const restored = document.getElementById(activeId);
-            if (restored) {
-                restored.focus();
-                try { restored.setSelectionRange(sStart, sEnd); } catch(e){}
-            }
-        }
     }
 
     const embeddedContainer = document.getElementById("cocheras-embedded-grid");
     if (embeddedContainer) {
-        const active = document.activeElement;
-        const activeId = active ? active.id : null;
-        const sStart = active?.selectionStart;
-        const sEnd = active?.selectionEnd;
-
         renderGrid(embeddedContainer, "emb-");
-
-        if (activeId && activeId.startsWith("emb-cochera-")) {
-            const restored = document.getElementById(activeId);
-            if (restored) {
-                restored.focus();
-                try { restored.setSelectionRange(sStart, sEnd); } catch(e){}
-            }
-        }
     }
 }
 
@@ -1680,6 +1740,7 @@ async function saveCochera(id, prefix = "") {
     };
 
     cocherasData[id] = updated;
+    clearCocheraDirtyFlags(id);
 
     try {
         localStorage.setItem("ippa_cocheras_independencia", JSON.stringify(cocherasData));
@@ -1745,6 +1806,7 @@ async function clearCochera(id, prefix = "") {
     };
 
     cocherasData[id] = emptyRecord;
+    clearCocheraDirtyFlags(id);
 
     try {
         localStorage.setItem("ippa_cocheras_independencia", JSON.stringify(cocherasData));
@@ -1825,6 +1887,7 @@ async function saveAllCocheras(prefix = "") {
             updatedBy: String(currentUserIdentifier).slice(0, 100)
         };
         cocherasData[id] = nextRecord;
+        clearCocheraDirtyFlags(id);
         if (hasCocheraChanged(prevRecord, nextRecord)) {
             changedLogs.push(formatCocheraChangeDetails(id, prevRecord, nextRecord));
         }
